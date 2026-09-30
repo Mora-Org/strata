@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
@@ -7,6 +7,8 @@ export interface StrataConfig {
   modelo: string;
   pastaAcervo: string;
   conhecimentoLigado: boolean;
+  // Busca na web (Exa): desligada por padrão, porque o texto da consulta vai a um terceiro
+  buscaWeb: boolean;
   // De onde veio a configuração, pra o terminal dizer ao usuário
   origem: string;
 }
@@ -17,9 +19,10 @@ interface ArquivoConfig {
   modelo?: string;
   acervo?: string;
   conhecimento_ligado?: boolean;
+  busca_web?: boolean;
 }
 
-const CHAVES_ACEITAS = ['provedor', 'modelo', 'acervo', 'conhecimento_ligado'] as const;
+const CHAVES_ACEITAS = ['provedor', 'modelo', 'acervo', 'conhecimento_ligado', 'busca_web'] as const;
 
 export const PROVEDOR_PADRAO = 'opencode-go';
 export const MODELO_PADRAO = 'deepseek-v4-flash';
@@ -36,6 +39,7 @@ export function carregarConfig(caminho: string = caminhoConfig()): StrataConfig 
     modelo: MODELO_PADRAO,
     pastaAcervo: join(homedir(), 'Strata', 'acervo'),
     conhecimentoLigado: false,
+    buscaWeb: false,
     origem: 'padrão (sem arquivo de config)',
   };
 
@@ -53,6 +57,7 @@ export function carregarConfig(caminho: string = caminhoConfig()): StrataConfig 
     modelo: arquivo.modelo ?? padrao.modelo,
     pastaAcervo: arquivo.acervo ? resolverPasta(arquivo.acervo, dirname(caminho)) : padrao.pastaAcervo,
     conhecimentoLigado: arquivo.conhecimento_ligado ?? padrao.conhecimentoLigado,
+    buscaWeb: arquivo.busca_web ?? padrao.buscaWeb,
     origem: caminho,
   };
 }
@@ -75,10 +80,24 @@ function validarArquivo(bruto: unknown, caminho: string): ArquivoConfig {
       throw new Error(`${caminho}: "${k}" tem que ser texto não vazio`);
     }
   }
-  if (obj.conhecimento_ligado !== undefined && typeof obj.conhecimento_ligado !== 'boolean') {
-    throw new Error(`${caminho}: "conhecimento_ligado" tem que ser true ou false`);
+  for (const k of ['conhecimento_ligado', 'busca_web'] as const) {
+    if (obj[k] !== undefined && typeof obj[k] !== 'boolean') throw new Error(`${caminho}: "${k}" tem que ser true ou false`);
   }
   return obj as ArquivoConfig;
+}
+
+// "Ligar de vez": grava busca_web: true no arquivo de config que está valendo (respeita STRATA_CONFIG).
+// Cria o arquivo se não existir e mantém as outras chaves. Arquivo que não abre como config é erro, não é sobrescrito.
+export function gravarBuscaWebSempre(caminho: string = caminhoConfig()): string {
+  let obj: Record<string, unknown> = {};
+  if (existsSync(caminho)) {
+    const bruto: unknown = JSON.parse(readFileSync(caminho, 'utf8'));
+    obj = validarArquivo(bruto, caminho) as Record<string, unknown>;
+  }
+  obj.busca_web = true;
+  mkdirSync(dirname(caminho), { recursive: true });
+  writeFileSync(caminho, JSON.stringify(obj, null, 2) + '\n');
+  return caminho;
 }
 
 function resolverPasta(valor: string, base: string): string {

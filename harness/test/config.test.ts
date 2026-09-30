@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { caminhoConfig, carregarConfig } from '../src/config.ts';
+import { caminhoConfig, carregarConfig, gravarBuscaWebSempre } from '../src/config.ts';
 
 const original = process.env.STRATA_CONFIG;
 afterEach(() => {
@@ -43,6 +43,34 @@ describe('config', () => {
 
   test('tipo errado é recusado', () => {
     expect(() => carregarConfig(arquivo({ conhecimento_ligado: 'sim' }))).toThrow('true ou false');
+  });
+
+  test('busca_web vem desligada e liga pelo arquivo; tipo errado é recusado', () => {
+    expect(carregarConfig(join(tmpdir(), 'nao-existe-strata', 'config.json')).buscaWeb).toBe(false);
+    expect(carregarConfig(arquivo({ modelo: 'x' })).buscaWeb).toBe(false);
+    expect(carregarConfig(arquivo({ busca_web: true })).buscaWeb).toBe(true);
+    expect(() => carregarConfig(arquivo({ busca_web: 'sim' }))).toThrow('"busca_web" tem que ser true ou false');
+    // Chave desconhecida continua sendo erro
+    expect(() => carregarConfig(arquivo({ busca: true }))).toThrow('não reconhecida');
+  });
+
+  test('gravarBuscaWebSempre respeita STRATA_CONFIG, cria o arquivo e mantém as outras chaves', () => {
+    const existente = arquivo({ modelo: 'm', acervo: 'a', conhecimento_ligado: true });
+    process.env.STRATA_CONFIG = existente;
+    expect(gravarBuscaWebSempre()).toBe(existente);
+    expect(JSON.parse(readFileSync(existente, 'utf8'))).toEqual({ modelo: 'm', acervo: 'a', conhecimento_ligado: true, busca_web: true });
+    expect(carregarConfig().buscaWeb).toBe(true);
+
+    const novo = join(mkdtempSync(join(tmpdir(), 'strata-config-')), 'sub', 'config.json');
+    process.env.STRATA_CONFIG = novo;
+    gravarBuscaWebSempre();
+    expect(JSON.parse(readFileSync(novo, 'utf8'))).toEqual({ busca_web: true });
+  });
+
+  test('gravarBuscaWebSempre não sobrescreve config inválido', () => {
+    const ruim = arquivo({ apiKey: 'x' });
+    expect(() => gravarBuscaWebSempre(ruim)).toThrow('nunca do arquivo');
+    expect(JSON.parse(readFileSync(ruim, 'utf8'))).toEqual({ apiKey: 'x' });
   });
 
   test('STRATA_CONFIG pra arquivo inexistente é erro, não padrão silencioso', () => {
