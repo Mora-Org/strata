@@ -1,7 +1,7 @@
 ---
 dono: Cesar
 atualizado: 2026-09-30
-status: proposta, espera respostas e aval total
+status: aprovado pelo César em 2026-09-30 ("aval total"), em implementação
 ---
 
 # Plano da fatia 2: material de qualidade da web, com aprovação
@@ -57,9 +57,11 @@ Ficam para depois: a janela (fatia 3), o modo Ação e o conselheiro de modelos.
   ainda não está no acervo, nesse modo a citação sai como `[candidata:id]`, o conferidor aceita
   candidata só nesse modo, e o texto precisa dizer que ela ainda não foi aprovada. A regra
   "toda fonte citada existe" continua valendo: a candidata existe na lista da sessão.
-- Como a pessoa entra no fluxo B (proposta minha, espera aval): com o comando `/iniciante`, ou
-  dizendo na própria pergunta que não sabe nada do assunto, que é o que `modos/estudo.md` manda
-  o modelo reconhecer. As duas formas voltam ao fluxo A com `/iniciante desligar`.
+- O fluxo B se chama modo iniciante. Decidido pelo César em 30/09/2026: o chat mostra na tela
+  que o modo iniciante está ligado e a IA avisa isso na conversa. A pessoa liga com o comando
+  `/iniciante` ou dizendo que não sabe nada do assunto (o modelo reconhece e chama uma
+  ferramenta que liga o modo de verdade). Escrever "iniciante desligar" (com ou sem a barra)
+  desliga e volta ao fluxo A. O estado aparece no terminal sempre que muda.
 
 ### Bloqueio por autor
 
@@ -94,4 +96,4 @@ Ficam para depois: a janela (fatia 3), o modo Ação e o conselheiro de modelos.
 
 ## Perguntas abertas
 
-1. O modo B entra por `/iniciante`, pela pessoa dizendo que não sabe nada do assunto, ou pelos dois? A proposta acima é pelos dois.
+Nenhuma.

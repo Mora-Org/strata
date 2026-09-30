@@ -58,6 +58,16 @@ Falas literais do César. O plano da fatia 2 nasce daqui.
 
 > "Sim, o modelo muda, mas pergunta pra pessoa se ela prefere tutoriais ou artigos se fizer sentido"
 
+## Rodada 4 (30/09/2026)
+
+**Como o modo B (iniciante) aparece e desliga?**
+
+> "com o modo iniciante o chat aparece na tela q vc tá com modo iniciante ligado e a ia fala, quando vc coloca iniciante desligar ele desliga"
+
+**Aval ao plano da fatia 2.**
+
+> "aval total"
+
 ## O que essas respostas decidem
 
 - A fatia 2 é a busca de material de qualidade na web: aulas, tutoriais, documentação e artigos, com o mesmo peso. Programação quase não existe em artigo científico, então o arXiv passa a ser uma fonte entre várias.
