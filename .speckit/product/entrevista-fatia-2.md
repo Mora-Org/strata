@@ -44,6 +44,20 @@ Falas literais do César. O plano da fatia 2 nasce daqui.
 
 > "só os que a pessoa aprovar"
 
+## Rodada 3 (30/09/2026)
+
+**Quando o resultado não traz o autor, o que o Strata faz?**
+
+> "avisar que não sabe quem escreveu, e pedir a validação da pessoa antes de salvar"
+
+**Mostrar só os candidatos e esperar a aprovação antes de responder (a), ou responder já e pedir a aprovação depois (b)?**
+
+> "a mas a pessoa pode usar um modo B se ela disser que n sabe nada do assunto"
+
+**O modelo escolhe onde procurar (web, arXiv), ou a busca na web só roda quando a pessoa pedir?**
+
+> "Sim, o modelo muda, mas pergunta pra pessoa se ela prefere tutoriais ou artigos se fizer sentido"
+
 ## O que essas respostas decidem
 
 - A fatia 2 é a busca de material de qualidade na web: aulas, tutoriais, documentação e artigos, com o mesmo peso. Programação quase não existe em artigo científico, então o arXiv passa a ser uma fonte entre várias.
