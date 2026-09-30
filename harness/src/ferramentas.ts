@@ -2,21 +2,105 @@ import { Type } from '@earendil-works/pi-ai';
 import {
   buscarNoAcervo,
   existeFonte,
-  guardarFonte,
+  idDaFonte,
   lerFonte,
   lerIndiceRaiz,
   lerTema,
   listarTemas,
+  slugTema,
+  validarPedido,
   type TipoFonte,
 } from './acervo.ts';
+import { autorBloqueado, lerBloqueados } from './bloqueio.ts';
 import type { Ferramenta, ResultadoFerramenta } from './ciclo.ts';
 import { buscarArxiv, buscarCrossref, lerPagina, type Buscador, type CandidatoFonte } from './fontes.ts';
+import { novoEstado, proporCandidato, type EstadoEstudo } from './pendentes.ts';
+import { buscarWeb, URL_EXA } from './web.ts';
 
 const MAX_PADRAO = 5;
 const RESUMO_MAX = 700;
+const TRECHOS_MAX = 600;
 
-// As seis ferramentas que o modelo recebe, presas a uma pasta de acervo e a um fetch (falso nos testes)
-export function criarFerramentas(pasta: string, buscar: Buscador = fetch): Ferramenta[] {
+// O que as ferramentas precisam da sessão: a lista pendente, o terminal e o modo iniciante
+export interface ContextoFerramentas {
+  estado: EstadoEstudo;
+  escrever: (t: string) => void;
+  // Muda o modo de verdade e devolve o texto que volta ao modelo
+  mudarIniciante: (ligado: boolean) => string;
+}
+
+function contextoVazio(): ContextoFerramentas {
+  return { estado: novoEstado(), escrever: () => {}, mudarIniciante: (l) => `modo iniciante ${l ? 'ligado' : 'desligado'}` };
+}
+
+// A busca na web é uma ferramenta à parte: só entra na lista do modelo com a busca ligada
+export function criarFerramentaWeb(pasta: string, buscar: Buscador, ctx: ContextoFerramentas): Ferramenta {
+  return {
+    definicao: {
+      name: 'buscar_web',
+      description:
+        'Busca aulas, tutoriais, documentação e artigos na web, pela Exa. Devolve título, autor (ou "autor desconhecido"), link, data e trechos. ' +
+        'Serve a assuntos de programação e de prática; pra pesquisa acadêmica prefira buscar_artigos. ' +
+        'A consulta é mostrada à pessoa e sai da máquina, então escreva só o assunto, sem dado pessoal. Termos em inglês costumam render mais.',
+      parameters: Type.Object({
+        consulta: Type.String({ description: 'O assunto, em poucas palavras' }),
+        max: Type.Optional(Type.Integer({ minimum: 1, maximum: 10, description: 'Resultados (padrão: 5)' })),
+      }),
+    },
+    async executar(args) {
+      const consulta = texto(args.consulta);
+      if (!consulta) return erro('buscar_web: consulta vazia');
+      const max = typeof args.max === 'number' ? args.max : MAX_PADRAO;
+      // A pessoa vê o que sai antes de sair
+      ctx.escrever(`    → enviando à Exa (${URL_EXA}): ${consulta}\n`);
+      let achados;
+      try {
+        achados = await buscarWeb(consulta, max, buscar);
+      } catch (e) {
+        return erro(`buscar_web falhou: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const { mantidos, filtrados } = filtrarPorAutor(achados, (c) => (c.autor ? [c.autor] : []), lerBloqueados(pasta));
+      avisarFiltro(ctx, pasta, filtrados, 'Exa');
+      const linhas = mantidos.flatMap((c) => {
+        let id: string;
+        try {
+          id = idDaFonte({ link: c.link });
+        } catch {
+          return [];
+        }
+        const trechos = c.trechos.length > TRECHOS_MAX ? c.trechos.slice(0, TRECHOS_MAX) + '…' : c.trechos;
+        return [
+          [
+            `[${id}] ${c.titulo}`,
+            `autor: ${c.autor ?? 'desconhecido (a Exa não informou; ao propor, deixe autores vazio)'}`,
+            `link: ${c.link}${c.publicadoEm ? ` | em: ${c.publicadoEm}` : ''}`,
+            `já no acervo: ${existeFonte(pasta, id) ? 'sim' : 'não'}`,
+            `trechos: ${trechos || '(sem trechos)'}`,
+          ].join('\n'),
+        ];
+      });
+      const aviso = filtrados > 0 ? `\n\n(${filtrados} resultado(s) filtrado(s) por autor bloqueado)` : '';
+      if (linhas.length === 0) return ok(`Nenhum resultado utilizável pra essa consulta.${aviso}`);
+      return ok(`## Web (Exa): ${linhas.length} resultado(s)\n\n${linhas.join('\n\n')}${aviso}`);
+    },
+  };
+}
+
+function filtrarPorAutor<T>(itens: T[], autoresDe: (i: T) => string[], bloqueados: string[]): { mantidos: T[]; filtrados: number } {
+  if (bloqueados.length === 0) return { mantidos: itens, filtrados: 0 };
+  const mantidos = itens.filter((i) => autorBloqueado(autoresDe(i), bloqueados) === null);
+  return { mantidos, filtrados: itens.length - mantidos.length };
+}
+
+// Só fala do filtro quando há alguém bloqueado; aí a pessoa vê até o zero
+function avisarFiltro(ctx: ContextoFerramentas, pasta: string, filtrados: number, origem: string): void {
+  const n = lerBloqueados(pasta).length;
+  if (n === 0) return;
+  ctx.escrever(`    filtro de autores bloqueados (${n} na lista), ${origem}: ${filtrados} resultado(s) filtrado(s)\n`);
+}
+
+// As ferramentas que o modelo recebe, presas a uma pasta de acervo e a um fetch (falso nos testes)
+export function criarFerramentas(pasta: string, buscar: Buscador = fetch, ctx: ContextoFerramentas = contextoVazio()): Ferramenta[] {
   return [
     {
       definicao: {
@@ -93,6 +177,7 @@ export function criarFerramentas(pasta: string, buscar: Buscador = fetch): Ferra
         if (!['arxiv', 'crossref', 'ambas'].includes(fonte)) return erro(`fonte tem que ser arxiv, crossref ou ambas; veio "${fonte}"`);
         const max = typeof args.max === 'number' ? args.max : MAX_PADRAO;
 
+        const bloqueados = lerBloqueados(pasta);
         const partes: string[] = [];
         let algumaDeuCerto = false;
         const buscas: [string, () => Promise<CandidatoFonte[]>][] = [];
@@ -101,9 +186,12 @@ export function criarFerramentas(pasta: string, buscar: Buscador = fetch): Ferra
         for (const [nome, rodar] of buscas) {
           // Uma fonte fora do ar não derruba a outra; o erro vai no texto pro modelo e aparece no terminal
           try {
-            const achados = await rodar();
+            const bruto = await rodar();
             algumaDeuCerto = true;
-            partes.push(`## ${nome}: ${achados.length} resultado(s)\n\n` + achados.map((c) => formatarCandidato(c, pasta)).join('\n\n'));
+            const { mantidos: achados, filtrados } = filtrarPorAutor(bruto, (c) => c.autores, bloqueados);
+            avisarFiltro(ctx, pasta, filtrados, nome);
+            const aviso = filtrados > 0 ? ` (${filtrados} filtrado(s) por autor bloqueado)` : '';
+            partes.push(`## ${nome}: ${achados.length} resultado(s)${aviso}\n\n` + achados.map((c) => formatarCandidato(c, pasta)).join('\n\n'));
           } catch (e) {
             partes.push(`## ${nome}: falhou (${e instanceof Error ? e.message : String(e)})`);
           }
@@ -125,15 +213,17 @@ export function criarFerramentas(pasta: string, buscar: Buscador = fetch): Ferra
     },
     {
       definicao: {
-        name: 'guardar_fonte',
+        name: 'propor_fonte',
         description:
-          'Guarda uma fonte no acervo, dentro de um tema. Guarde toda fonte que você citar. ' +
-          'Guardar de novo a mesma fonte atualiza a nota sem duplicar. Pra pôr a fonte em mais de um tema, ' +
-          'chame uma vez por tema. Devolve o id pra citar como [fonte:<id>].',
+          'Propõe uma fonte à pessoa, com tema, resumo e posição sugerida. Ela entra numa lista pendente numerada e NÃO vai ao acervo: ' +
+          'só a pessoa aprova (comando /guardar) ou descarta (/descartar). Proponha toda fonte que você quiser citar. ' +
+          'Se a fonte não trouxe autor, deixe autores vazio (a lista vazia é o jeito de dizer "não sei quem escreveu"), nunca invente. ' +
+          'Proponha de novo a mesma fonte pra corrigir o que escreveu. Devolve o id: fonte aprovada vira [fonte:<id>], ' +
+          'e no modo iniciante, enquanto pendente, cita-se como [candidata:<id>].',
         parameters: Type.Object({
-          tipo: Type.Optional(Type.String({ description: 'artigo ou pagina (padrão: artigo)' })),
+          tipo: Type.Optional(Type.String({ description: 'artigo ou pagina (padrão: artigo). Tutorial, documentação e aula são pagina.' })),
           titulo: Type.String(),
-          autores: Type.Array(Type.String()),
+          autores: Type.Array(Type.String(), { description: 'Vazio quando a fonte não informa o autor' }),
           ano: Type.Optional(Type.Integer({ description: 'Omita se não souber' })),
           link: Type.String({ description: 'Link da fonte (https://...)' }),
           doi: Type.Optional(Type.String()),
@@ -148,7 +238,7 @@ export function criarFerramentas(pasta: string, buscar: Buscador = fetch): Ferra
       async executar(args) {
         const tipoBruto = texto(args.tipo) || 'artigo';
         if (tipoBruto !== 'artigo' && tipoBruto !== 'pagina') return erro(`tipo tem que ser artigo ou pagina; veio "${tipoBruto}"`);
-        const r = guardarFonte(pasta, {
+        const pedido = {
           tipo: tipoBruto as TipoFonte,
           titulo: texto(args.titulo),
           autores: Array.isArray(args.autores) ? args.autores.map(String) : [],
@@ -161,9 +251,30 @@ export function criarFerramentas(pasta: string, buscar: Buscador = fetch): Ferra
           ...(typeof args.posicao === 'number' ? { posicao: args.posicao } : {}),
           oQueDiz: texto(args.o_que_diz),
           praQueServe: texto(args.pra_que_serve),
-        });
-        const estado = r.fonteNova ? 'guardada' : r.jaEstavaNoTema ? 'atualizada' : 'acrescentada a mais um tema';
-        return ok(`Fonte ${estado}: [fonte:${r.id}] no tema "${r.tema}", posição ${r.posicao}. Cite como [fonte:${r.id}].`);
+        };
+        validarPedido(pedido);
+        slugTema(pedido.tema);
+        const bloqueado = autorBloqueado(pedido.autores, lerBloqueados(pasta));
+        if (bloqueado) return erro(`O autor "${bloqueado}" está bloqueado pela pessoa (bloqueados.md). Não proponha esta fonte.`);
+        const { pendente, atualizado } = proporCandidato(pasta, ctx.estado, pedido);
+        const aviso = pendente.autorDesconhecido ? ' Autor desconhecido: a pessoa terá de validar antes de guardar.' : '';
+        return ok(
+          `Candidato ${atualizado ? 'atualizado' : 'proposto'}: número ${pendente.n}, id ${pendente.id}. Ainda NÃO está no acervo: ` +
+            `espera a aprovação da pessoa.${aviso}`,
+        );
+      },
+    },
+    {
+      definicao: {
+        name: 'modo_iniciante',
+        description:
+          'Liga ou desliga o modo iniciante. Ligue quando a pessoa disser que não sabe nada do assunto: ' +
+          'você passa a responder já e propor as fontes depois. Desligue se ela pedir. A mudança é real e o terminal a mostra.',
+        parameters: Type.Object({ ligado: Type.Boolean({ description: 'true liga, false desliga' }) }),
+      },
+      async executar(args) {
+        if (typeof args.ligado !== 'boolean') return erro('modo_iniciante: "ligado" tem que ser true ou false');
+        return ok(ctx.mudarIniciante(args.ligado));
       },
     },
   ];

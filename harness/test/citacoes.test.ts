@@ -65,6 +65,49 @@ Sem fonte para citar, já que não encontrei nada que sustente uma resposta sobr
     expect(conferirResposta('Quantização é reduzir bits.', existe, true).aprovada).toBe(true);
   });
 
+  test('candidata: só com o modo iniciante ligado, id pendente e o aviso de não aprovada', () => {
+    const pendentes = new Set(['web-ex.com-a']);
+    const ctx = (iniciante: boolean) => ({ iniciante, pendente: (id: string) => pendentes.has(id) });
+    const texto =
+      'Closure é isso [candidata:web-ex.com-a]. Essa candidata ainda não foi aprovada por você.\n\n## Fontes pra seguir\n\n1. [candidata:web-ex.com-a] A';
+
+    const ok = conferirResposta(texto, existe, false, ctx(true));
+    expect(ok.aprovada).toBe(true);
+    expect(ok.candidatas).toEqual(['web-ex.com-a']);
+
+    // Modo iniciante desligado: recusa
+    const desligado = conferirResposta(texto, existe, false, ctx(false));
+    expect(desligado.aprovada).toBe(false);
+    expect(desligado.problemas.join()).toContain('só vale com o modo iniciante ligado');
+
+    // Sem contexto nenhum (padrão): recusa também
+    expect(conferirResposta(texto, existe, false).aprovada).toBe(false);
+
+    // Id que não está na lista pendente
+    const inventado = conferirResposta(texto.replaceAll('web-ex.com-a', 'web-inventado.com-x'), existe, false, ctx(true));
+    expect(inventado.aprovada).toBe(false);
+    expect(inventado.problemas.join()).toContain('não está na lista de candidatas pendentes');
+
+    // Falta dizer que ainda não foi aprovada
+    const semAviso = conferirResposta(texto.replace(' Essa candidata ainda não foi aprovada por você.', ''), existe, false, ctx(true));
+    expect(semAviso.aprovada).toBe(false);
+    expect(semAviso.problemas.join()).toContain('ainda não foi aprovada');
+  });
+
+  test('candidata não abre brecha pra [fonte:id] sem fonte no acervo', () => {
+    const texto =
+      'A [candidata:web-ex.com-a] e a [fonte:web-ex.com-a]. Essa candidata ainda não foi aprovada.\n\n## Fontes pra seguir\n\n1. [candidata:web-ex.com-a] A';
+    const c = conferirResposta(texto, existe, false, { iniciante: true, pendente: () => true });
+    expect(c.aprovada).toBe(false);
+    expect(c.inexistentes).toEqual(['web-ex.com-a']);
+  });
+
+  test('candidata sem a seção final reprova como fonte sem seção', () => {
+    const c = conferirResposta('Isso [candidata:x-1], que ainda não foi aprovada.', existe, false, { iniciante: true, pendente: () => true });
+    expect(c.aprovada).toBe(false);
+    expect(c.problemas.join()).toContain('Fontes pra seguir');
+  });
+
   test('extrai ids em formatos tolerados', () => {
     expect(extrairIds('a [fonte: x-1] b [fonte:y-2, fonte:z-3] c [FONTE:x-1]')).toEqual(['x-1', 'y-2', 'z-3']);
   });

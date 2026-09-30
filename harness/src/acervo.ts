@@ -252,13 +252,14 @@ export function guardarFonte(pasta: string, pedido: PedidoGuardar, hoje: string 
   };
 }
 
-function validarPedido(p: PedidoGuardar): void {
-  if (!p.titulo?.trim()) throw new Error('guardar_fonte: falta o título');
-  if (!/^https?:\/\/\S+$/.test(p.link?.trim() ?? '')) throw new Error(`guardar_fonte: link inválido: "${p.link}"`);
-  if (!p.oQueDiz?.trim()) throw new Error('guardar_fonte: falta dizer o que a fonte diz (o_que_diz)');
-  if (!p.praQueServe?.trim()) throw new Error('guardar_fonte: falta dizer pra que a fonte serve (pra_que_serve)');
+// Serve a propor_fonte (validar na proposta, não só na hora de guardar) e a guardarFonte
+export function validarPedido(p: PedidoGuardar): void {
+  if (!p.titulo?.trim()) throw new Error('fonte: falta o título');
+  if (!/^https?:\/\/\S+$/.test(p.link?.trim() ?? '')) throw new Error(`fonte: link inválido: "${p.link}"`);
+  if (!p.oQueDiz?.trim()) throw new Error('fonte: falta dizer o que a fonte diz (o_que_diz)');
+  if (!p.praQueServe?.trim()) throw new Error('fonte: falta dizer pra que a fonte serve (pra_que_serve)');
   if (p.posicao !== undefined && (!Number.isInteger(p.posicao) || p.posicao < 1)) {
-    throw new Error(`guardar_fonte: posição tem que ser inteiro >= 1, veio ${p.posicao}`);
+    throw new Error(`fonte: posição tem que ser inteiro >= 1, veio ${p.posicao}`);
   }
 }
 

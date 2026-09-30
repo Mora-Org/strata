@@ -44,6 +44,9 @@ export interface OpcoesCiclo {
   ferramentas: Ferramenta[];
   tetoPassos: number;
   observador?: Observador;
+  // Roda antes de cada chamada ao modelo, já com os resultados das ferramentas no histórico.
+  // É onde uma mudança de estado feita por ferramenta (modo iniciante) vira mensagem de sistema sem quebrar a ordem chamada/resultado.
+  antesDoPasso?: () => void;
 }
 
 export interface ResultadoCiclo {
@@ -85,6 +88,7 @@ export async function rodarCiclo(historico: Message[], opcoes: OpcoesCiclo): Pro
   const uso = usoVazio();
 
   for (let passo = 1; passo <= tetoPassos; passo++) {
+    opcoes.antesDoPasso?.();
     const fluxo = models.stream(modelo, { messages: historico }, { sessionId });
     for await (const ev of fluxo) {
       if (ev.type === 'text_delta') obs?.aoTexto?.(ev.delta);
