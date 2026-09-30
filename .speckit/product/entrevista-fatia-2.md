@@ -26,6 +26,24 @@ Falas literais do César. O plano da fatia 2 nasce daqui.
 
 > "Pra mim terminal serve mas eu n mostraria pros meus amigos sem tela"
 
+## Rodada 2 (30/09/2026)
+
+**A busca na web manda a consulta a um terceiro (a Exa). Como tratar?**
+
+> "desligada por padrão mas facil de ligar pra sempre se a pessoa quiser"
+
+**O que faz um material ser de qualidade?**
+
+> "isso é próprio oq te faz aprender muda de pessoa pra pessoa"
+
+**O bloqueio é por site, por autor ou por material?**
+
+> "por autor"
+
+**O Strata guarda todos os materiais achados ou só os aprovados?**
+
+> "só os que a pessoa aprovar"
+
 ## O que essas respostas decidem
 
 - A fatia 2 é a busca de material de qualidade na web: aulas, tutoriais, documentação e artigos, com o mesmo peso. Programação quase não existe em artigo científico, então o arXiv passa a ser uma fonte entre várias.
