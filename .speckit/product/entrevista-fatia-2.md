@@ -1,0 +1,38 @@
+---
+dono: Cesar
+atualizado: 2026-09-30
+status: em andamento
+---
+
+# Entrevista da fatia 2
+
+Falas literais do César. O plano da fatia 2 nasce daqui.
+
+## Rodada 1 (30/09/2026)
+
+**Das cinco candidatas (julgamento da fonte, busca de aulas e matérias, janela, modo Ação, conselheiro de modelos), qual faria mais falta?**
+
+> "o 2 com certeza encontrar material de qualidade é ótimo"
+
+**Como ele diz que uma fonte era ruim, e o que faz pra ela não voltar?**
+
+> "Só manteria num .md pra não pegar artigos desse escritor ou material n precisa se artigo, programação quase n existe em artigo cientifico"
+
+**Artigo e tutorial têm o mesmo peso?**
+
+> "os dois tem o mesmo peso e não vejo diferença só que tutorial é mais facil de filtrar pra nunca olhar"
+
+**O terminal basta?**
+
+> "Pra mim terminal serve mas eu n mostraria pros meus amigos sem tela"
+
+## O que essas respostas decidem
+
+- A fatia 2 é a busca de material de qualidade na web: aulas, tutoriais, documentação e artigos, com o mesmo peso. Programação quase não existe em artigo científico, então o arXiv passa a ser uma fonte entre várias.
+- O julgamento do aluno vira um arquivo `.md` com o que ele não quer ver (um escritor, um site, um material), lido em toda busca. Sai da lista de fatias futuras e entra nesta, na forma mais simples.
+- A janela vira a fatia 3, antes de mostrar o Strata aos amigos.
+
+## Achados que cabem nesta fatia
+
+- O OpenCode faz a busca chamando o servidor MCP público da Exa (`https://mcp.exa.ai/mcp`), com chave opcional. Testado em 30/09/2026 sem chave: HTTP 200 em 4,8 s, devolvendo título, endereço, data, autor e trechos (consulta sobre closures em JavaScript).
+- Toda busca na web manda o texto da consulta a um terceiro. Isso encosta na regra que nenhum config muda (nada sai além do que vai ao provedor escolhido, sem terceiro escondido). O serviço de busca precisa ser visível e escolhido pela pessoa.
